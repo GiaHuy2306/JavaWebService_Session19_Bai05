@@ -73,23 +73,34 @@ public class AuthController {
     }
 
     // Logout thiết bị hiện tại
-    @PostMapping("/logout")
+    @PostMapping("/revoke")
     public ResponseEntity<?> logout(@RequestBody LogoutRequest request,
                                     @RequestHeader("Authorization") String authHeader) {
         String username = tokenService.extractUsername(authHeader.substring(7));
         User user = userRepository.findByUsername(username).orElseThrow();
 
-        refreshTokenService.logoutByDevice(user.getId(), request.getDeviceId());
+        refreshTokenService.revokeByDevice(user.getId(), request.getDeviceId());
         return ResponseEntity.ok("Đăng xuất thiết bị thành công");
     }
 
-    // Logout tất cả thiết bị
-    @PostMapping("/logoutAllDevices")
-    public ResponseEntity<?> logoutAllDevices(@RequestHeader("Authorization") String authHeader) {
+    @PostMapping("/revokeAllDevices")
+    public ResponseEntity<?> revokeAllDevices(@RequestHeader("Authorization") String authHeader) {
         String username = tokenService.extractUsername(authHeader.substring(7));
         User user = userRepository.findByUsername(username).orElseThrow();
 
-        refreshTokenService.logoutAllDevices(user.getId());
+        refreshTokenService.revokeAll(user.getId());
         return ResponseEntity.ok("Đã đăng xuất tất cả thiết bị");
+    }
+
+    @PostMapping("/admin/revoke/{userId}")
+    public ResponseEntity<?> revokeUser(
+            @PathVariable Long userId
+    ) {
+
+        refreshTokenService.revokeAll(userId);
+
+        return ResponseEntity.ok(
+                "Thu hồi toàn bộ phiên thành công"
+        );
     }
 }

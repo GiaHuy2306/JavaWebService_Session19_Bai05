@@ -1,6 +1,7 @@
 package com.ex03.service;
 
 import com.ex03.entity.RefreshToken;
+import com.ex03.exception.RefreshTokenException;
 import com.ex03.repository.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -40,27 +42,41 @@ public class RefreshTokenService {
     }
 
     public RefreshToken verifyExpiration(RefreshToken token) {
+
+        if (token.isRevoked()){
+            throw new RefreshTokenException("Refresh token đã bị thu hồi");
+        }
+
         if (token.getExpiryDate().isBefore(Instant.now())) {
             refreshTokenRepository.delete(token);
-            throw new RuntimeException("Refresh token đã hết hạn");
+            throw new RefreshTokenException("Refresh token đã hết hạn");
         }
         return token;
     }
 
     public RefreshToken findByToken(String token) {
         return refreshTokenRepository.findByToken(token)
-                .orElseThrow(() -> new RuntimeException("Refresh token không tồn tại"));
+                .orElseThrow(() -> new RefreshTokenException("Refresh token không tồn tại"));
     }
 
     @Transactional
-    public void logoutByDevice(Long userId, String deviceId) {
+    public void revokeByDevice(Long userId, String deviceId) {
         refreshTokenRepository.findByUserIdAndDeviceId(userId, deviceId)
-                .ifPresent(refreshTokenRepository::delete);
+                .ifPresent(token -> {
+                    token.setRevoked(true);
+                    refreshTokenRepository.save(token);
+                });
     }
 
     @Transactional
-    public void logoutAllDevices(Long userId) {
-        refreshTokenRepository.deleteAllByUserId(userId);
+    public void revokeAll(Long userId){
+        List<RefreshToken> tokens =
+                refreshTokenRepository.findAllByUserId(userId);
+
+        tokens.forEach(token ->
+                token.setRevoked(true));
+
+        refreshTokenRepository.saveAll(tokens);
     }
 
     @Transactional
